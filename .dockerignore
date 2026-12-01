@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!nginx.conf
+!index.html
+!styles.css
+!app.js
+!nemo-morph.js
+!nemo-pet-video.js
+!nemo-gesture.js
+!assets/
+!assets/site/
+!assets/site/**
