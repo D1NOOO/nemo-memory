@@ -18,7 +18,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     play: { source: 'play-tennis', version: 3, pose: 'playFrame',
       assets: ['playFrame'], stillTime: 0, opening: 'Nemo 低头看向网球', reply: 'Nemo 伸出前爪拨了拨网球', beat: 2.5 },
     feed: { source: 'feed-reaction', version: 2, pose: 'feedFrame',
-      assets: ['feedFrame', 'feedingBowl'], stillTime: feedStillTime, opening: 'Nemo 转头看向食盆',
+      assets: ['feedFrame', 'feedingBowl', 'sleeve'], stillTime: feedStillTime, opening: 'Nemo 转头看向食盆',
       beat: feedLandTime, reply: feedReply, props: feedVideoProps },
     walk: { source: 'walk-reaction', pose: 'walkFrame',
       assets: ['walkFrame'], stillTime: 2.4, opening: 'Nemo 起身走了几步', reply: 'Nemo 转了个身，慢慢走回来', beat: 2.58 },
@@ -41,12 +41,15 @@ function installNemoActivities(stage, hero, reducedMotion) {
   const foodBowl = find('#nemo-food-bowl');
   const bowlArt = find('#nemo-bowl-art');
   const bowlShadow = find('#nemo-bowl-shadow');
+  const bowlGrip = find('#nemo-bowl-grip');
+  const bowlSleeve = find('#nemo-bowl-sleeve');
   const shadow = find('#nemo-moving-shadow');
   const baseline = 1140;
   const center = 400;
   const topPadding = 142;
-  const bottomPadding = 60;
+  const bottomPadding = 80;
   const feedBowlWidth = 936;
+  const sleeveWidth = 535;
   const idleMessage = '在草地上陪 Nemo 一会儿';
   const loadingMessage = 'Nemo 正在准备…';
   const actionUnavailable = '这个动作还没加载好，可以再试一次';
@@ -68,7 +71,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     feedFrame: { url: 'assets/site/video/feed-frame.webp?v=2', h: 1208, floorOffset: 19, pivot: .566 },
     walkFrame: { url: 'assets/site/video/walk-frame.webp', h: 1208, floorOffset: 19, pivot: .566 },
     sleeve: { url: 'assets/site/art/petting-hand.webp', anchor: [.033, .635] },
-    feedingBowl: { url: 'assets/site/art/feeding-bowl.webp?v=2', anchor: [200 / 1200, 253 / 400], mask: 'nemo-feed-hand-edge' },
+    feedingBowl: { url: 'assets/site/art/feeding-bowl.webp?v=2' },
     reach: { anchor: [.13, .84] }, cup: { anchor: [.16, .82] },
   };
 
@@ -100,7 +103,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     play: { length: 3540, still: 1720, beat: 1570, render: play,
       assets: assets(playPoses), opening: 'Nemo 盯住了滚过来的小球', reply: 'Nemo 伸出前爪扑向小球' },
     feed: { length: 4750, still: feedStillTime * 1000, beat: feedLandTime * 1000, render: offer,
-      assets: [...assets(feedPoses), 'feedingBowl'], opening: 'Nemo 凑过来闻了闻', reply: feedReply },
+      assets: [...assets(feedPoses), 'feedingBowl', 'sleeve'], opening: 'Nemo 凑过来闻了闻', reply: feedReply },
     walk: { length: walkStop + 830, still: walkStart + 540, beat: walkReturn, render: walk,
       assets: assets(gait, turns), opening: 'Nemo 沿着草地走了几步', reply: 'Nemo 转了个身，慢慢走回来' },
   };
@@ -203,8 +206,16 @@ function installNemoActivities(stage, hero, reducedMotion) {
     const h = w / material.ratio;
     const [holdX, holdY] = material.anchor;
     assign(handImage, { href: imageURL(name), x: x - w * holdX, y: y - h * holdY, width: w, height: h,
-      opacity: alpha, mask: `url(#${material.mask ?? 'nemo-hand-edge'})`,
+      opacity: alpha,
       transform: 'rotate(' + angle + ' ' + x + ' ' + y + ')' });
+  }
+
+  function drawFeedingProp(node, prop) {
+    if (prop) {
+      const { x, y, angle } = prop;
+      assign(node, { transform: `translate(${x} ${y}) rotate(${angle}) scale(${feedBowlWidth / 1200})` });
+    }
+    assign(node, { opacity: prop?.alpha ?? 0 });
   }
 
   function placeClip(node, box) {
@@ -236,13 +247,13 @@ function installNemoActivities(stage, hero, reducedMotion) {
       opacity: 1 - clamp(lift / 240, 0, .4) });
     assign(toy, { opacity: ball?.alpha ?? 0, transform: ball ? 'translate(' + ball.x + ' ' + ball.y + ') rotate(' + ball.spin + ')' : '' });
     assign(toyShadow, { cx: ball?.x ?? 0, opacity: ball ? ball.alpha * clamp(1 - (baseline - 36 - ball.y) / 150, .28, 1) : 0 });
-    if (bowl) {
-      assign(bowlArt, { href: imageURL('feedingBowl') });
-      assign(foodBowl, { transform: `translate(${bowl.x} ${bowl.y}) rotate(${bowl.angle}) scale(${feedBowlWidth / 1200})` });
-    }
-    assign(foodBowl, { opacity: bowl?.alpha ?? 0 });
+    if (bowl) assign(bowlArt, { href: imageURL('feedingBowl') });
+    drawFeedingProp(foodBowl, bowl);
     assign(bowlShadow, { opacity: bowl?.shadow ?? 0 });
-    drawHand(hand);
+    const grip = hand?.name === 'bowlGrip' ? hand : undefined;
+    if (grip) assign(bowlSleeve, { href: imageURL('sleeve') });
+    drawFeedingProp(bowlGrip, grip);
+    drawHand(grip ? undefined : hand);
     stage.classList.add('is-animated');
     return showingFrames;
   }
@@ -291,7 +302,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     const stroke = 18 * (ease(1.72, 2.26, time) - ease(2.45, 3.13, time));
     const lift = ease(2.42, 3.2, time) * (1 - ease(3.7, 4.25, time));
     return {
-      name: 'sleeve', size: 535,
+      name: 'sleeve', size: sleeveWidth,
       x: mix(scene.right + 54, x - stroke + clamp(manual.x, -38, 38), reach),
       y: y - 126 * (1 - reach) + clamp(manual.y, -19, 20) * reach,
       angle: mix(-25, -18 + 7 * ease(1.72, 2.55, time) - 34 * lift, reach) + clamp(manual.x, -38, 38) / 7,
@@ -314,10 +325,14 @@ function installNemoActivities(stage, hero, reducedMotion) {
     const y = mix(sniffY + 123 * (1 - reach), baseline - 8, lower);
     const angle = mix(mix(5, -2, reach), 0, lower);
     const alpha = reach > 0 ? 1 : 0;
+    const gripX = mix(x, outside, withdraw);
+    // Slide the palm out from under the bowl before lifting it.
+    const release = ease(feedLandTime + .08, 3.36, time);
+    const lift = ease(200, 380, gripX - x);
     return {
       bowl: { x, y, angle, alpha, landed: time >= feedLandTime, shadow: ease(.9, 1, lower) },
-      hand: { name: 'feedingBowl', size: feedBowlWidth, x: mix(x, outside, withdraw), y: y - 96 * withdraw,
-        angle: angle - 12 * withdraw, alpha: alpha * (1 - ease(4.07, 4.36, time)) },
+      hand: { name: 'bowlGrip', x: gripX, y: y + 12 * release - 108 * lift,
+        angle: angle - 12 * lift, alpha: alpha * (1 - ease(4.07, 4.36, time)) },
     };
   }
 

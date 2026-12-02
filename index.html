@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/site/art/nemo.webp" type="image/webp">
   <link rel="stylesheet" href="styles.css?v=6">
   <script src="nemo-pet-video.js?v=3" defer></script>
-  <script src="nemo-gesture.js?v=4" defer></script>
+  <script src="nemo-gesture.js?v=6" defer></script>
   <script src="letter-filter.js" defer></script>
   <script src="app.js?v=4" defer></script>
 </head>
@@ -113,20 +113,16 @@
                 <radialGradient id="nemo-ball-ink" cx="32%" cy="26%" r="72%"><stop stop-color="#b3ddd2"/><stop offset=".52" stop-color="#649da0"/><stop offset="1" stop-color="#3b566f"/></radialGradient>
                 <linearGradient id="nemo-wrist-fade"><stop offset=".78" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
                 <mask id="nemo-hand-edge" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#nemo-wrist-fade)"/></mask>
-                <linearGradient id="nemo-feed-wrist-fade">
-                  <stop offset=".462" stop-color="white"/>
-                  <stop offset=".488" stop-color="white" stop-opacity=".82"/>
-                  <stop offset=".515" stop-color="white" stop-opacity=".22"/>
-                  <stop offset=".529" stop-color="white" stop-opacity="0"/>
-                </linearGradient>
-                <!-- Keep the thumb and fingers around the bowl so the hand can open away from it. -->
-                <mask id="nemo-feed-hand-edge" maskContentUnits="objectBoundingBox">
-                  <path transform="scale(.0008333333 .0025)" fill="url(#nemo-feed-wrist-fade)"
-                    d="M1200 0H350V150H320C302 150 295 157 295 168C296 184 316 196 343 199C342 225 315 242 280 250C225 263 135 253 83 231L0 285V400H1200Z"/>
-                </mask>
                 <!-- Mirror the visible half of the bowl to fill in the part covered by the hand. -->
                 <clipPath id="nemo-bowl-half">
                   <path d="M0 0H201V250C146 250 105 239 82 223C63 210 55 189 55 161H0Z"/>
+                </clipPath>
+                <!-- Match the palm from the bowl art to the cuff from the petting hand. -->
+                <clipPath id="nemo-bowl-grip-skin">
+                  <path d="M545 0H350V150H320C302 150 295 157 295 168C296 184 316 196 343 199C343 220 315 233 280 244C225 258 135 251 83 229L0 285V400H545Z"/>
+                </clipPath>
+                <clipPath id="nemo-bowl-grip-cuff">
+                  <path d="M570 0H1320V375H570V314L612 315C623 298 628 266 629 236C629 199 622 168 605 154L570 147Z"/>
                 </clipPath>
               </defs>
               <g id="nemo-ball" opacity="0">
@@ -140,6 +136,13 @@
                     <image id="nemo-bowl-art" width="1200" height="400"/>
                   </g>
                   <use href="#nemo-bowl-left" transform="translate(400 0) scale(-1 1)"/>
+                </g>
+              </g>
+              <g id="nemo-bowl-grip" opacity="0">
+                <g transform="translate(-200 -253)">
+                  <use href="#nemo-bowl-art" clip-path="url(#nemo-bowl-grip-skin)"/>
+                  <image id="nemo-bowl-sleeve" width="1320" height="375" transform="translate(85 78) scale(.72)"
+                    clip-path="url(#nemo-bowl-grip-cuff)" mask="url(#nemo-hand-edge)"/>
                 </g>
               </g>
               <image id="nemo-hand" opacity="0" mask="url(#nemo-hand-edge)"/>
