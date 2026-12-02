@@ -1,6 +1,32 @@
 services:
   nemo:
-    build: .
+    build:
+      context: .
+      target: site
     ports:
-      - "${NEMO_BIND_ADDRESS:-127.0.0.1}:${NEMO_PORT:-8080}:80"
+      - "${NEMO_BIND_ADDRESS:-0.0.0.0}:${NEMO_PORT:-18082}:80"
+    environment:
+      NEMO_TRUSTED_PROXY: "${NEMO_TRUSTED_PROXY:-unix:}"
+    depends_on:
+      - api
+    networks:
+      - default
+      - backend
     restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    volumes:
+      - garden-data:/var/lib/nemo-garden
+    networks:
+      - backend
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  garden-data:

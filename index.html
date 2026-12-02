@@ -7,11 +7,12 @@
   <meta name="description" content="一座给八岁柴犬 Nemo 的星光花园。摸摸 Nemo，翻翻一起度过的日子，也可以留下一封信。">
   <title>Nemo 的星光花园</title>
   <link rel="icon" href="assets/site/art/nemo.webp" type="image/webp">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=5">
   <script src="nemo-morph.js" defer></script>
-  <script src="nemo-pet-video.js" defer></script>
-  <script src="nemo-gesture.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="nemo-pet-video.js?v=2" defer></script>
+  <script src="nemo-gesture.js?v=2" defer></script>
+  <script src="letter-filter.js" defer></script>
+  <script src="app.js?v=4" defer></script>
 </head>
 <body id="top">
   <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -42,6 +43,9 @@
       <rect x="3" y="5.5" width="18" height="13" rx="2"/>
       <path d="m4 7 8 6 8-6"/>
     </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>
+    </symbol>
     <symbol id="i-prev" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
     <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6"/></symbol>
@@ -61,6 +65,7 @@
       <nav class="site-nav" aria-label="页面导航">
         <a href="#memories"><span class="nav-full">回忆星图</span><span class="nav-short">照片</span></a>
         <a href="#letters"><span class="nav-full">给 Nemo 写信</span><span class="nav-short">写信</span></a>
+        <a href="#remembrance">思念</a>
         <button class="icon-button sound-button" id="sound-button" type="button" aria-label="背景音乐" aria-pressed="false" title="背景音乐（关闭）">
           <svg class="icon" aria-hidden="true"><use href="#i-mute"/></svg>
         </button>
@@ -69,7 +74,7 @@
   </header>
 
   <main id="main" tabindex="-1">
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero" id="remembrance" aria-labelledby="hero-title">
       <div class="hero-scene" aria-hidden="true">
         <img src="assets/site/art/meadow.webp" alt="" width="1672" height="941" fetchpriority="high">
       </div>
@@ -79,10 +84,16 @@
           <h1 id="hero-title" lang="en">Nemo<span aria-hidden="true">.</span></h1>
           <p class="hero-line">想你时，就来这里。</p>
           <p class="hero-note">把和你在一起的日子，放进这片星光里。</p>
-          <div class="hero-actions">
-            <a class="button button-gold" href="#memories"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> 翻开回忆</a>
-            <a class="button button-glass" href="#letters"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg> 写一封信</a>
+          <div class="remembrance">
+            <div class="remembrance-action">
+              <span class="remembrance-glow" id="remembrance-glow" aria-hidden="true"></span>
+              <button class="button button-gold remembrance-button" id="remembrance-button" type="button" aria-disabled="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span id="remembrance-label">思念 +1</span>
+              </button>
+            </div>
+            <p class="remembrance-total" aria-live="polite" aria-atomic="true"><strong id="remembrance-count">—</strong> 次思念</p>
           </div>
+          <p class="remembrance-status" id="remembrance-status" role="status"></p>
         </div>
 
         <div class="nemo-stage" id="nemo-stage">
@@ -105,6 +116,7 @@
             <video id="nemo-play-video" muted playsinline preload="none" hidden></video>
             <video id="nemo-feed-video" muted playsinline preload="none" hidden></video>
             <video id="nemo-walk-video" muted playsinline preload="none" hidden></video>
+            <canvas id="nemo-video-mask" hidden></canvas>
             <svg id="nemo-props-layer">
               <defs>
                 <radialGradient id="nemo-ball-ink" cx="32%" cy="26%" r="72%"><stop stop-color="#b3ddd2"/><stop offset=".52" stop-color="#649da0"/><stop offset="1" stop-color="#3b566f"/></radialGradient>
@@ -218,16 +230,44 @@
             <label class="sr-only" for="letter-text">写给 Nemo 的话</label>
             <textarea id="letter-text" placeholder="Nemo，今天我想告诉你……" maxlength="600" required aria-describedby="letter-privacy"></textarea>
             <div class="letter-footer">
-              <div class="letter-meta"><p id="letter-privacy">信件只保存在当前浏览器。</p><span id="letter-count" aria-hidden="true">0 / 600</span></div>
+              <div class="letter-meta">
+                <span id="letter-count" aria-hidden="true">0 / 600</span>
+                <div class="letter-privacy">
+                  <button class="letter-info" id="letter-privacy-info" type="button" aria-label="信件保存与发送记录" aria-controls="letter-privacy" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+                  <p class="letter-privacy-note" id="letter-privacy" hidden>信件通过内容检查后保存在当前浏览器。发送时会记录时间、来源 IP、浏览器标识和检查结果。</p>
+                </div>
+              </div>
               <button class="button button-ink" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> 收进星光</button>
             </div>
           </form>
+          <div class="letter-send" id="letter-send" aria-hidden="true" hidden>
+            <div class="letter-send-flight">
+              <div class="letter-envelope letter-envelope-back"></div>
+              <div class="letter-send-sheet">
+                <div class="letter-fold letter-fold-top">
+                  <div class="letter-fold-front"></div>
+                  <div class="letter-fold-back"></div>
+                </div>
+                <div class="letter-fold letter-fold-middle">
+                  <div class="letter-fold-front"></div>
+                </div>
+                <div class="letter-fold letter-fold-bottom">
+                  <div class="letter-fold-front"></div>
+                  <div class="letter-fold-back"></div>
+                </div>
+              </div>
+              <div class="letter-envelope letter-envelope-front">
+                <div class="letter-envelope-flap"></div>
+                <div class="letter-envelope-seal"><svg class="icon"><use href="#i-star"/></svg></div>
+              </div>
+            </div>
+          </div>
           <p class="letter-status" id="letter-status" role="status"></p>
         </div>
       </div>
     </section>
 
-    <noscript><p class="no-script">开启 JavaScript 后，就能摸摸 Nemo、翻看照片和保存信件。</p></noscript>
+    <noscript><p class="no-script">开启 JavaScript 后，就能摸摸 Nemo、翻看照片、写信和送出思念。</p></noscript>
   </main>
 
   <footer class="site-footer">

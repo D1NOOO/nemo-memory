@@ -6,20 +6,22 @@ function installNemoActivities(stage, hero, reducedMotion) {
   const layers = backdrop.querySelectorAll('svg');
   const canvas = find('#nemo-morph');
   const morph = createNemoMorph(canvas);
+  const maskCanvas = find('#nemo-video-mask');
+  const videoMask = createNemoVideoMask(maskCanvas);
   const petVideo = find('#nemo-pet-video');
   const playVideo = find('#nemo-play-video');
   const feedVideo = find('#nemo-feed-video');
   const walkVideo = find('#nemo-walk-video');
   const videos = [petVideo, playVideo, feedVideo, walkVideo];
   const clips = {
-    pet: { video: petVideo, pose: 'petRest', prepare: loadNemoVideo(petVideo, 'assets/site/video/pet-reaction.webm?v=6'),
+    pet: { video: petVideo, pose: 'petRest', prepare: loadNemoVideo(petVideo, 'pet-reaction', videoMask.available, 6),
       assets: ['petRest', 'sleeve'], opening: 'Nemo 趴在草地上，等你摸摸', beat: 3.4, hand: petVideoHand },
-    play: { video: playVideo, pose: 'playFrame', prepare: loadNemoVideo(playVideo, 'assets/site/video/play-tennis.webm?v=3'),
+    play: { video: playVideo, pose: 'playFrame', prepare: loadNemoVideo(playVideo, 'play-tennis', videoMask.available, 3),
       assets: ['playFrame'], stillTime: 0, opening: 'Nemo 低头看向网球', reply: 'Nemo 伸出前爪拨了拨网球', beat: 2.5 },
-    feed: { video: feedVideo, pose: 'feedFrame', prepare: loadNemoVideo(feedVideo, 'assets/site/video/feed-reaction.webm?v=2'),
+    feed: { video: feedVideo, pose: 'feedFrame', prepare: loadNemoVideo(feedVideo, 'feed-reaction', videoMask.available, 2),
       assets: ['feedFrame', 'feedingBowl'], stillTime: 2, opening: 'Nemo 转头看向食盆', reply: 'Nemo 舔了舔嘴',
       beat: 2.16, hand: feedVideoHand },
-    walk: { video: walkVideo, pose: 'walkFrame', prepare: loadNemoVideo(walkVideo, 'assets/site/video/walk-reaction.webm'),
+    walk: { video: walkVideo, pose: 'walkFrame', prepare: loadNemoVideo(walkVideo, 'walk-reaction', videoMask.available),
       assets: ['walkFrame'], stillTime: 2.4, opening: 'Nemo 起身走了几步', reply: 'Nemo 转了个身，慢慢走回来', beat: 2.58 },
   };
   const portrait = find('#nemo-pet');
@@ -209,6 +211,13 @@ function installNemoActivities(stage, hero, reducedMotion) {
       box: [(box.x - left) / NEMO_MORPH_SIZE, (box.y - top) / NEMO_MORPH_SIZE, box.w / NEMO_MORPH_SIZE, box.h / NEMO_MORPH_SIZE] };
   }
 
+  function placeVideo(node, box, opacity) {
+    node.style.width = box.w * scene.scale + 'px';
+    node.style.height = box.h * scene.scale + 'px';
+    node.style.transform = `translate(${(box.x - scene.left) * scene.scale}px, ${(box.y + topPadding) * scene.scale}px)`;
+    node.style.opacity = opacity;
+  }
+
   function paint(shot, now) {
     lastPaint = shot;
     lastPaintAt = now;
@@ -219,7 +228,10 @@ function installNemoActivities(stage, hero, reducedMotion) {
     const videoFrame = drawings[base(a)].videoFrame;
     const cut = b && (still || videoFrame || drawings[base(b)].videoFrame);
     const video = shot.video;
-    const showingVideo = video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !video.seeking;
+    const masked = video?.hasAttribute('data-nemo-mask');
+    const hasVideoFrame = video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !video.seeking;
+    const maskDrawn = masked && hasVideoFrame && videoMask.draw(video);
+    const showingVideo = maskDrawn || (hasVideoFrame && !masked);
     const actorOpacity = opacity * (cut ? mix(.22, 1, Math.abs(blend * 2 - 1)) : 1);
     const sleeping = mix(Number(a === 'nap'), Number((b ?? a) === 'nap'), blend);
     const breath = (1 - Math.cos(now * Math.PI * 2 / 3440)) / 2;
@@ -233,16 +245,14 @@ function installNemoActivities(stage, hero, reducedMotion) {
       { left: (left - scene.left) * scene.scale, top: (floor - NEMO_MORPH_SIZE * stretch + topPadding) * scene.scale,
         scale: scene.scale, stretch },
     );
+    // Keep the masked source in the viewport so inline playback can start on iOS.
+    if (showingVideo || masked) placeVideo(video, first, masked ? 0 : actorOpacity);
+    if (maskDrawn) placeVideo(maskCanvas, first, actorOpacity);
     for (const node of videos) {
-      const hidden = !showingVideo || node !== video;
+      const hidden = node !== video || (!showingVideo && !masked);
       if (node.hidden !== hidden) node.hidden = hidden;
     }
-    if (showingVideo) {
-      video.style.width = first.w * scene.scale + 'px';
-      video.style.height = first.h * scene.scale + 'px';
-      video.style.transform = `translate(${(first.x - scene.left) * scene.scale}px, ${(first.y + topPadding) * scene.scale}px)`;
-      video.style.opacity = actorOpacity;
-    }
+    maskCanvas.hidden = !maskDrawn;
     canvas.hidden = !drawn;
     if (drawn) canvas.style.opacity = actorOpacity;
     assign(poses, { visibility: drawn || showingVideo ? 'hidden' : 'visible', opacity: actorOpacity });
@@ -469,6 +479,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
   function showPortrait() {
     lastPaint = undefined;
     canvas.hidden = true;
+    maskCanvas.hidden = true;
     for (const video of videos) video.hidden = true;
     stage.classList.remove('is-animated');
   }
@@ -583,7 +594,7 @@ function installNemoActivities(stage, hero, reducedMotion) {
     const t = video.currentTime;
     run.stalled = t === run.videoTime ? (run.stalled ?? 0) + clamp(now - lastPaintAt, 0, 100) : 0;
     run.videoTime = t;
-    if (video.error || run.stalled > 2400) {
+    if (video.error || run.stalled > 2400 || (video.hasAttribute('data-nemo-mask') && !videoMask.available())) {
       resumeIllustratedAction(run);
       return;
     }

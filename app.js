@@ -283,17 +283,25 @@ largePhoto.addEventListener('pointerup', (event) => {
 const letterPrefix = 'nemo.garden.letter.';
 const letterForm = byId('letter-form');
 const letterText = byId('letter-text');
+const letterSubmit = letterForm.querySelector('[type=submit]');
+const letterInfoToggle = byId('letter-privacy-info');
+const letterPrivacyInfo = letterInfoToggle.parentElement;
+const letterPrivacyNote = byId('letter-privacy');
 const letterStatus = byId('letter-status');
+const letterSend = byId('letter-send');
 const mailbox = byId('mailbox');
 const mailboxContent = byId('mailbox-content');
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
+let isSendingLetter = false;
 
 function readLetters() {
   try {
     return Object.keys(localStorage).filter((key) => key.startsWith(letterPrefix)).flatMap((key) => {
       try {
         const entry = JSON.parse(localStorage.getItem(key));
-        if (typeof entry?.text === 'string' && Number.isFinite(entry?.date) && Number.isFinite(new Date(entry.date).getTime())) return [{ ...entry, key }];
+        if (typeof entry?.text === 'string' && Number.isFinite(entry?.date) && Number.isFinite(new Date(entry.date).getTime()) && !isBlockedLetterText(entry.text)) {
+          return [{ ...entry, key }];
+        }
       } catch {
         return [];
       }
@@ -348,13 +356,67 @@ function renderMailbox() {
 
 const updateLetterCount = () => { byId('letter-count').textContent = `${letterText.value.length} / ${letterText.maxLength}`; };
 
+async function foldAndSendLetter() {
+  if (!letterSend || reducedMotion.matches) return;
+  const faces = letterSend.querySelectorAll('.letter-fold-front');
+  const ink = document.createElement('div');
+  ink.className = 'letter-send-ink';
+  const writing = document.createElement('p');
+  writing.className = 'letter-send-writing';
+  const words = document.createElement('span');
+  words.textContent = letterText.value;
+  words.style.transform = `translateY(${-letterText.scrollTop}px)`;
+  writing.append(words);
+  ink.append(letterForm.querySelector('.letter-salutation').cloneNode(true), writing);
+  letterSend.style.setProperty('--letter-writing-height', `${letterText.clientHeight}px`);
+  for (const face of faces) face.replaceChildren(ink.cloneNode(true));
+
+  letterForm.classList.add('is-sending');
+  letterSend.hidden = false;
+  try {
+    await letterSend.querySelector('.letter-send-flight').getAnimations()[0]?.finished;
+  } catch {
+    // A change to motion preferences can cancel the flight.
+  } finally {
+    letterSend.hidden = true;
+    letterForm.classList.remove('is-sending');
+    for (const face of faces) face.replaceChildren();
+  }
+}
+
+function showLetterPrivacy(open) {
+  letterPrivacyNote.hidden = !open;
+  letterInfoToggle.setAttribute('aria-expanded', String(open));
+}
+
+letterPrivacyInfo.addEventListener('pointerenter', (event) => {
+  if (event.pointerType === 'mouse') showLetterPrivacy(true);
+});
+letterPrivacyInfo.addEventListener('pointerleave', (event) => {
+  if (event.pointerType === 'mouse') showLetterPrivacy(false);
+});
+letterInfoToggle.addEventListener('click', (event) => {
+  showLetterPrivacy(event.pointerType === 'mouse' || letterPrivacyNote.hidden);
+});
+letterInfoToggle.addEventListener('focus', () => {
+  if (letterInfoToggle.matches(':focus-visible')) showLetterPrivacy(true);
+});
+letterInfoToggle.addEventListener('blur', () => showLetterPrivacy(false));
+document.addEventListener('pointerdown', (event) => {
+  if (!letterPrivacyNote.hidden && !letterPrivacyInfo.contains(event.target)) showLetterPrivacy(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !letterPrivacyNote.hidden) showLetterPrivacy(false);
+});
+
 letterText.addEventListener('input', () => {
   letterText.setCustomValidity('');
   updateLetterCount();
 });
 
-letterForm.addEventListener('submit', (event) => {
+letterForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (isSendingLetter) return;
   const text = letterText.value.trim();
   if (!text) {
     letterText.setCustomValidity('写下一点想对 Nemo 说的话吧。');
@@ -362,20 +424,49 @@ letterForm.addEventListener('submit', (event) => {
     return;
   }
 
-  const date = Date.now();
-  const id = globalThis.crypto?.randomUUID?.() ?? `${date}-${Math.random().toString(36).slice(2)}`;
+  isSendingLetter = true;
+  letterText.readOnly = true;
+  letterSubmit.setAttribute('aria-disabled', 'true');
+  letterStatus.textContent = '正在寄出这封信…';
   try {
-    localStorage.setItem(`${letterPrefix}${id}`, JSON.stringify({ text, date }));
-  } catch {
-    letterStatus.textContent = '当前浏览器无法保存。信还在输入框里，可以复制下来。';
-    return;
-  }
+    const response = await fetch('/api/letters', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout?.(15000),
+    });
+    if (response.status === 422) {
+      letterStatus.textContent = '这封信未通过内容检查。请修改后再试。';
+      return;
+    }
+    if (response.status !== 201) throw new Error('Letter submission failed');
+    const { result, id, date } = await response.json();
+    if (result !== 'accepted' || typeof id !== 'string' || !Number.isFinite(date)) {
+      throw new Error('Invalid letter receipt');
+    }
 
-  letterForm.reset();
-  updateLetterCount();
-  renderMailbox();
-  letterStatus.textContent = '这封信已放进「我的信箱」。';
-  scatterLight(byId('letter-glow'), { x: 81, y: 85, count: 12, spread: 120 });
+    try {
+      localStorage.setItem(`${letterPrefix}${id}`, JSON.stringify({ text, date }));
+    } catch {
+      letterStatus.textContent = '信件已提交。当前浏览器无法保存，文字仍在输入框里。';
+      return;
+    }
+
+    letterStatus.textContent = '';
+    const flight = foldAndSendLetter();
+    letterForm.reset();
+    updateLetterCount();
+    renderMailbox();
+    await flight;
+    letterStatus.textContent = '这封信已放进「我的信箱」。';
+    scatterLight(byId('letter-glow'), { x: 86, y: 10, count: 8, spread: 54 });
+  } catch {
+    letterStatus.textContent = '暂时无法寄出这封信。文字仍在输入框里，请稍后重试。';
+  } finally {
+    isSendingLetter = false;
+    letterSubmit.removeAttribute('aria-disabled');
+    letterText.readOnly = false;
+  }
 });
 
 window.addEventListener('storage', (event) => {
@@ -383,3 +474,44 @@ window.addEventListener('storage', (event) => {
 });
 renderMailbox();
 updateLetterCount();
+
+const remembranceButton = byId('remembrance-button');
+const remembranceLabel = byId('remembrance-label');
+const remembranceStatus = byId('remembrance-status');
+const remembranceCount = byId('remembrance-count');
+const remembranceNumber = new Intl.NumberFormat('zh-CN');
+let remembrance;
+
+async function updateRemembrance(send = false) {
+  remembranceButton.setAttribute('aria-disabled', 'true');
+  remembranceStatus.textContent = '';
+  try {
+    const response = await fetch('/api/remembrances', {
+      method: send ? 'POST' : 'GET',
+      headers: send ? { 'Content-Type': 'application/json' } : undefined,
+      signal: AbortSignal.timeout?.(15000),
+    });
+    if (response.status === 409) {
+      remembranceStatus.textContent = '请允许此站点使用 Cookie，再刷新页面。';
+      return;
+    }
+    if (!response.ok) throw new Error('Remembrance request failed');
+    const state = await response.json();
+    if (!Number.isSafeInteger(state.count) || state.count < 0 || typeof state.remembered !== 'boolean') {
+      throw new Error('Invalid remembrance count');
+    }
+    remembrance = state;
+    remembranceCount.textContent = remembranceNumber.format(state.count);
+    if (send && state.remembered) scatterLight(byId('remembrance-glow'), { x: 50, y: 50, count: 7, spread: 52 });
+  } catch {
+    remembranceStatus.textContent = send ? '暂时无法送出思念，请稍后重试。' : '暂时无法读取思念数。';
+  } finally {
+    remembranceLabel.textContent = remembrance?.remembered ? '已送出思念' : remembrance ? '思念 +1' : '重新载入';
+    remembranceButton.setAttribute('aria-disabled', String(remembrance?.remembered ?? false));
+  }
+}
+
+remembranceButton.addEventListener('click', () => {
+  if (remembranceButton.getAttribute('aria-disabled') === 'false') updateRemembrance(Boolean(remembrance));
+});
+updateRemembrance();

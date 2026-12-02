@@ -4,7 +4,7 @@
 
 柴犬头像上的九颗星各对应一张照片。点开大图后，可以用左右方向键或在手机上左右轻扫切换。
 
-右上角可以手动开启背景音乐。写给 Nemo 的信保存在当前浏览器的「我的信箱」，刷新后仍可以读到。同一浏览器中的不同站点地址各有自己的信箱。
+右上角可以手动开启背景音乐。写给 Nemo 的信通过内容检查后保存在当前浏览器的「我的信箱」，刷新后仍可以读到。同一浏览器中的不同站点地址各有自己的信箱。
 
 ## Docker 部署
 
@@ -14,7 +14,7 @@
 docker compose up -d --build
 ```
 
-打开 [星光花园](http://localhost:8080)。默认监听 `127.0.0.1:8080`。可在项目目录的 `.env` 中用 `NEMO_PORT` 修改端口，用 `NEMO_BIND_ADDRESS` 指定监听地址。由同机反向代理提供访问时，可以沿用默认监听地址。
+打开 [星光花园](http://localhost:18082)。默认监听 `0.0.0.0:18082`。可在项目目录的 `.env` 中用 `NEMO_PORT` 修改端口，用 `NEMO_BIND_ADDRESS` 指定监听地址。由同机反向代理提供访问时，可以将 `NEMO_BIND_ADDRESS` 设为 `127.0.0.1`。
 
 用下面的命令停止服务。
 
@@ -22,11 +22,30 @@ docker compose up -d --build
 docker compose down
 ```
 
+## 写信过滤与发送记录
+
+访客可以直接写信。通过检查的信可以在发送时使用的浏览器中查看和收回。发送记录由有部署权限的管理员查看。
+
+默认检查常见的中英文辱骂和威胁用语。可编辑 `letter-filter.js` 调整规则，然后重新构建服务。信箱里的旧信在当前浏览器内使用同一套规则检查。
+
+后台为每封提交的信记录时间、来源 IP、浏览器标识（User-Agent）和检查结果。通过与拦截的发送记录都保存在 Docker 数据卷 `garden-data` 中。首次提交后，可在部署目录查看最近 30 条记录。
+
+```sh
+docker compose exec -T api tail -n 30 /var/lib/nemo-garden/submissions.jsonl
+```
+
+默认记录站点所见的连接 IP。如果站点通过反向代理提供访问，可让该代理设置 `X-Forwarded-For`，并在 `.env` 中将 `NEMO_TRUSTED_PROXY` 设为站点所见的代理 IP 或 CIDR。如果代理与其他连接共用转发地址，应限制站点端口仅接受该代理的连接。
+
+## 思念计数
+
+「思念 +1」显示全站累计次数。每个浏览器凭匿名 Cookie 可记一次，计数保存在 Docker 数据卷 `garden-data` 中。
+
 ## 素材
 
 - `assets/images` 是九张原始照片。网页使用 `assets/site/photos` 内的 WebP 照片和缩略图。
 - `assets/site/art/meadow.webp` 和 `assets/site/art/nemo.webp` 由内置图像生成工具制作。Nemo 的插画以戴蓝色胸背带的照片为参考。
-- `assets/site/video/pet-reaction.webm` 由 `assets/videos/摸摸2.mp4` 裁切、统一朝向并抠绿幕而成。用 [RIFE 4.25 Lite](https://github.com/hzwer/Practical-RIFE) 将颜色和透明度一起补帧至 60 fps。「摸摸」按视频时间同步绘制可拖动的虚拟手，播放后从趴姿恢复空闲轮换。浏览器无法解码透明度时，会播放插画版抚摸。
+- `assets/site/video/pet-reaction.webm` 由 `assets/videos/摸摸2.mp4` 裁切、统一朝向并抠绿幕而成。用 [RIFE 4.25 Lite](https://github.com/hzwer/Practical-RIFE) 将颜色和透明度一起补帧至 60 fps。「摸摸」按视频时间同步绘制可拖动的虚拟手，播放后从趴姿恢复空闲轮换。
+- 「摸摸」「玩球」「喂食」「散步」优先播放透明 WebM。浏览器无法解码透明 WebM 时，使用同名的 `-mask.mp4`。每帧上半部分是颜色，下半部分是灰度透明遮罩，由 WebGL 合成。视频和遮罩不可用时，播放插画版动作。
 - `assets/site/poses` 存放 Nemo 的关键姿势和无袖虚拟手。散步用 `turn.webp` 衔接转身。`nemo-pet.gif` 是早期抚摸动作的导出版本。
 - `assets/site/morph/flows.json` 存放由 `tools/build_morphs.py` 生成的姿势位移场。网页用 WebGL 实时生成中间帧，并用 SVG 绘制手部和小球。WebGL 不可用时，SVG 会插值姿势的轮廓尺寸和位置。开启减少动态效果后，每个动作会呈现一张静态姿势。
 - `assets/site/art/nemo.webp` 和 `assets/site/poses/nap.webp` 是空闲时轮换的两张静态图。
