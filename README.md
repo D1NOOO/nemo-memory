@@ -1,6 +1,6 @@
 # Nemo 的星光花园
 
-一座写给八岁柴犬 Nemo 的纪念花园。点 Nemo 或选「摸摸」「玩球」「喂食」，就能陪它待一会儿。抚摸时在 Nemo 身上拖动，可以改变虚拟手的角度。空闲时，Nemo 会在草地上的坐姿和趴姿之间淡出淡入。
+一座写给八岁柴犬 Nemo 的纪念花园。点 Nemo 或选「摸摸」「玩球」「喂食」，就能陪它待一会儿。抚摸时在 Nemo 身上拖动，可以改变虚拟手的角度。空闲时，Nemo 会在草地上的坐姿和趴姿之间切换。
 
 柴犬头像上的九颗星各对应一张照片。点开大图后，可以用左右方向键或在手机上左右轻扫切换。
 
@@ -45,17 +45,17 @@ docker compose exec -T api tail -n 30 /var/lib/nemo-garden/submissions.jsonl
 - `assets/images` 是九张原始照片。网页使用 `assets/site/photos` 内的 WebP 照片和缩略图。
 - `assets/site/art/meadow.webp` 和 `assets/site/art/nemo.webp` 由内置图像生成工具制作。Nemo 的插画以戴蓝色胸背带的照片为参考。
 - `assets/site/video/pet-reaction.webm` 由 `assets/videos/摸摸2.mp4` 裁切、统一朝向并抠绿幕而成。用 [RIFE 4.25 Lite](https://github.com/hzwer/Practical-RIFE) 将颜色和透明度一起补帧至 60 fps。「摸摸」按视频时间同步绘制可拖动的虚拟手，播放后从趴姿恢复空闲轮换。
-- 「摸摸」「玩球」「喂食」「散步」优先播放透明 WebM。浏览器无法解码透明 WebM 时，使用同名的 `-mask.mp4`。每帧上半部分是颜色，下半部分是灰度透明遮罩，由 WebGL 合成。视频和遮罩不可用时，播放插画版动作。
+- Alook 和 iOS/iPadOS 浏览器通过 2D 画布逐帧播放 `assets/site/video/frames` 下的透明 WebP。其他浏览器能正常解码带透明通道的 WebM 时优先播放原片，解码或播放失败时切换到透明帧。
 - `assets/site/poses` 存放 Nemo 的关键姿势和无袖虚拟手。散步用 `turn.webp` 衔接转身。`nemo-pet.gif` 是早期抚摸动作的导出版本。
-- `assets/site/morph/flows.json` 存放由 `tools/build_morphs.py` 生成的姿势位移场。网页用 WebGL 实时生成中间帧，并用 SVG 绘制手部和小球。WebGL 不可用时，SVG 会插值姿势的轮廓尺寸和位置。开启减少动态效果后，每个动作会呈现一张静态姿势。
+- 视频、透明帧或画布不可用时，插画版动作逐张切换原比例姿势，手、小球和食盆由 SVG 绘制。开启减少动态效果后，每个动作会呈现一张静态姿势。
 - `assets/site/art/nemo.webp` 和 `assets/site/poses/nap.webp` 是空闲时轮换的两张静态图。
 - `assets/site/art/nemo-constellation.webp` 是参考 Nemo 的照片生成的星图线稿。网页为线稿着色，并绘制可点亮的星点和光束。
 - `assets/site/audio/garden.mp3` 是为网页合成的循环背景音乐。字体许可附在 `assets/site/fonts` 中。
 
-重新生成形变数据需要 Python 3.10 或更新版本，以及 PyTorch、NumPy 和 Pillow。也可以加 `--preview-dir` 输出检查图。
+从透明 WebM 重新生成帧图需要 Python、Pillow 和支持 `libvpx-vp9` 的 FFmpeg。
 
 ```sh
-python tools/build_morphs.py
+python tools/build_nemo_frames.py
 ```
 
 <details>

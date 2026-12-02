@@ -7,10 +7,9 @@
   <meta name="description" content="一座给八岁柴犬 Nemo 的星光花园。摸摸 Nemo，翻翻一起度过的日子，也可以留下一封信。">
   <title>Nemo 的星光花园</title>
   <link rel="icon" href="assets/site/art/nemo.webp" type="image/webp">
-  <link rel="stylesheet" href="styles.css?v=5">
-  <script src="nemo-morph.js" defer></script>
-  <script src="nemo-pet-video.js?v=2" defer></script>
-  <script src="nemo-gesture.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=6">
+  <script src="nemo-pet-video.js?v=3" defer></script>
+  <script src="nemo-gesture.js?v=4" defer></script>
   <script src="letter-filter.js" defer></script>
   <script src="app.js?v=4" defer></script>
 </head>
@@ -106,17 +105,9 @@
               <defs><radialGradient id="nemo-ground"><stop stop-color="#14101c" stop-opacity=".65"/><stop offset="1" stop-color="#161420" stop-opacity="0"/></radialGradient></defs>
               <ellipse id="nemo-moving-shadow" fill="url(#nemo-ground)"/>
               <ellipse id="nemo-ball-shadow" fill="url(#nemo-ground)" cy="1140" rx="58" ry="17" opacity="0"/>
-              <g id="nemo-poses">
-                <image id="nemo-frame-a" preserveAspectRatio="none"/>
-                <image id="nemo-frame-b" preserveAspectRatio="none"/>
-              </g>
+              <image id="nemo-pose"/>
             </svg>
-            <canvas id="nemo-morph" hidden></canvas>
-            <video id="nemo-pet-video" muted playsinline preload="none" hidden></video>
-            <video id="nemo-play-video" muted playsinline preload="none" hidden></video>
-            <video id="nemo-feed-video" muted playsinline preload="none" hidden></video>
-            <video id="nemo-walk-video" muted playsinline preload="none" hidden></video>
-            <canvas id="nemo-video-mask" hidden></canvas>
+            <canvas id="nemo-clip-frames" hidden></canvas>
             <svg id="nemo-props-layer">
               <defs>
                 <radialGradient id="nemo-ball-ink" cx="32%" cy="26%" r="72%"><stop stop-color="#b3ddd2"/><stop offset=".52" stop-color="#649da0"/><stop offset="1" stop-color="#3b566f"/></radialGradient>
@@ -128,14 +119,30 @@
                   <stop offset=".515" stop-color="white" stop-opacity=".22"/>
                   <stop offset=".529" stop-color="white" stop-opacity="0"/>
                 </linearGradient>
-                <mask id="nemo-feed-hand-edge" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#nemo-feed-wrist-fade)"/></mask>
+                <!-- Keep the thumb and fingers around the bowl so the hand can open away from it. -->
+                <mask id="nemo-feed-hand-edge" maskContentUnits="objectBoundingBox">
+                  <path transform="scale(.0008333333 .0025)" fill="url(#nemo-feed-wrist-fade)"
+                    d="M1200 0H350V150H320C302 150 295 157 295 168C296 184 316 196 343 199C342 225 315 242 280 250C225 263 135 253 83 231L0 285V400H1200Z"/>
+                </mask>
+                <!-- Mirror the visible half of the bowl to fill in the part covered by the hand. -->
+                <clipPath id="nemo-bowl-half">
+                  <path d="M0 0H201V250C146 250 105 239 82 223C63 210 55 189 55 161H0Z"/>
+                </clipPath>
               </defs>
               <g id="nemo-ball" opacity="0">
                 <circle r="36" fill="url(#nemo-ball-ink)" stroke="#315065" stroke-width="1.6"/>
                 <path d="M-30 -17C-7-20 14-14 28 20M9 -34C0-20-9 1-9 34" fill="none" stroke="#e4c794" stroke-width="4.5" opacity=".85"/>
               </g>
+              <g id="nemo-food-bowl" opacity="0">
+                <ellipse id="nemo-bowl-shadow" cy="-3" rx="158" ry="24" fill="url(#nemo-ground)" opacity="0"/>
+                <g transform="translate(-200 -253)">
+                  <g id="nemo-bowl-left" clip-path="url(#nemo-bowl-half)">
+                    <image id="nemo-bowl-art" width="1200" height="400"/>
+                  </g>
+                  <use href="#nemo-bowl-left" transform="translate(400 0) scale(-1 1)"/>
+                </g>
+              </g>
               <image id="nemo-hand" opacity="0" mask="url(#nemo-hand-edge)"/>
-              <image id="nemo-hand-next" opacity="0" mask="url(#nemo-hand-edge)"/>
             </svg>
           </div>
           <div class="nemo-playbar">

@@ -250,8 +250,6 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 .nemo-motion { position: absolute; display: none; overflow: hidden; pointer-events: none; }
 .nemo-motion > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .nemo-motion > :is(canvas, video) { position: absolute; top: 0; left: 0; }
-#nemo-poses { isolation: isolate; }
-#nemo-frame-b { mix-blend-mode: plus-lighter; }
 .nemo-stage.is-animated .nemo-motion { display: block; }
 .nemo-stage.is-animated :is(.nemo-art, .nemo-shadow) { opacity: 0; }
 

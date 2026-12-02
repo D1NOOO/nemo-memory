@@ -13,53 +13,64 @@ const NEMO_PET_CLIP = {
   ],
 };
 
-function loadNemoVideo(video, name, canDrawMask, version) {
-  const path = 'assets/site/video/' + name;
-  const webm = path + '.webm' + (version ? '?v=' + version : '');
-  const mp4 = path + '-mask.mp4';
+const NEMO_CLIP_DURATION = 5;
+const NEMO_FRAME_RATE = 24;
+const NEMO_SHEET_COLUMNS = 5;
+const NEMO_SHEET_ROWS = 4;
+const NEMO_SHEET_FRAMES = NEMO_SHEET_COLUMNS * NEMO_SHEET_ROWS;
+const NEMO_FRAME_COUNT = NEMO_FRAME_RATE * NEMO_CLIP_DURATION;
+
+function createNemoVideo() {
+  const { userAgent, platform, maxTouchPoints } = navigator;
+  // Alook can open its own player for a page video. iPad can identify itself as a Mac.
+  const device = userAgent + ' ' + platform;
+  const touchWebKit = maxTouchPoints > 1 && (/Mac/.test(device) || CSS.supports('-webkit-touch-callout', 'none'));
+  if (/\b(iPhone|iPad|iPod|Alook)\b/i.test(device) || touchWebKit) return;
+
+  const video = document.createElement('video');
+  if (!video.canPlayType('video/webm; codecs="vp9"')) return;
+  video.muted = true;
+  video.playsInline = true;
+  video.disablePictureInPicture = true;
+  video.disableRemotePlayback = true;
+  video.preload = 'none';
+  video.hidden = true;
+  return video;
+}
+
+function loadNemoVideo(video, name, version) {
+  const source = 'assets/site/video/' + name + '.webm' + (version ? '?v=' + version : '');
   let pending;
   let supportsAlpha;
 
-  async function selectSource() {
-    if (video.hasAttribute('data-nemo-mask') && video.getAttribute('src') === mp4 && !video.error &&
-        video.readyState >= HTMLMediaElement.HAVE_METADATA && canDrawMask()) return true;
-    if (supportsAlpha !== false && video.canPlayType('video/webm; codecs="vp9"') &&
-        await loadNemoSource(video, webm, true)) {
-      supportsAlpha ??= nemoVideoHasAlpha(video);
-      if (supportsAlpha) {
-        delete video.dataset.nemoMask;
-        return true;
-      }
-    }
-    // Safari can preload only metadata. Start decoding the MP4 when the action plays.
-    if (video.canPlayType('video/mp4') && canDrawMask() && await loadNemoSource(video, mp4, false)) {
-      video.dataset.nemoMask = '';
-      return true;
-    }
-    return false;
-  }
-
   return () => {
-    pending ??= selectSource().finally(() => { pending = undefined; });
+    if (supportsAlpha === false) return false;
+    pending ??= loadNemoSource(video, source).then((ready) => {
+      if (ready) supportsAlpha ??= nemoVideoHasAlpha(video);
+      if (ready && supportsAlpha) return true;
+      video.removeAttribute('src');
+      video.load();
+      return false;
+    }).finally(() => { pending = undefined; });
     return pending;
   };
 }
 
-function loadNemoSource(video, source, needsFrame) {
-  const event = needsFrame ? 'loadeddata' : 'loadedmetadata';
-  const minimum = needsFrame ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
-  if (video.getAttribute('src') === source && !video.error && video.readyState >= minimum) return Promise.resolve(true);
+function loadNemoSource(video, source) {
+  if (video.getAttribute('src') === source && !video.error && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    return Promise.resolve(true);
+  }
   return new Promise((resolve) => {
     const timeout = setTimeout(failed, 2600);
     function complete(ready) {
       clearTimeout(timeout);
-      video.removeEventListener(event, loaded);
+      video.removeEventListener('loadeddata', loaded);
       video.removeEventListener('error', failed);
       resolve(ready);
     }
     function loaded() { complete(true); }
     function failed() { complete(false); }
-    video.addEventListener(event, loaded);
+    video.addEventListener('loadeddata', loaded);
     video.addEventListener('error', failed);
     video.preload = 'auto';
     video.src = source;
@@ -70,107 +81,113 @@ function loadNemoSource(video, source, needsFrame) {
 function nemoVideoHasAlpha(video) {
   try {
     const sample = document.createElement('canvas');
-    sample.width = sample.height = 1;
+    const size = 16;
+    sample.width = sample.height = size;
     const context = sample.getContext('2d');
     // A decoder can recognize VP9 and still omit the alpha plane.
-    context.drawImage(video, 0, 0, 1, 1, 0, 0, 1, 1);
-    return context.getImageData(0, 0, 1, 1).data[3] <= 5;
+    context.drawImage(video, 0, 0, size, size);
+    const pixels = context.getImageData(0, 0, size, size).data;
+    let transparent = false;
+    let opaque = false;
+    for (let i = 3; i < pixels.length; i += 4) {
+      transparent ||= pixels[i] <= 5;
+      opaque ||= pixels[i] >= 250;
+    }
+    return transparent && opaque;
   } catch {
     return false;
   }
 }
 
-function createNemoVideoMask(canvas) {
-  let render;
-  let unavailable = false;
-  canvas.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault();
-    render = undefined;
-    unavailable = true;
-    canvas.hidden = true;
-  });
-  canvas.addEventListener('webglcontextrestored', () => { unavailable = false; });
-
-  function available() {
-    if (!unavailable && !render) {
-      try { render = nemoVideoMaskRenderer(canvas); } catch {}
-      unavailable = !render;
+function loadNemoImage(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const timeout = setTimeout(failed, 4500);
+    function cleanup() {
+      clearTimeout(timeout);
+      image.onload = image.onerror = null;
     }
-    return !unavailable;
-  }
-
-  function draw(video) {
-    if (!available()) return false;
-    try {
-      if (render(video)) return true;
-    } catch {}
-    unavailable = true;
-    return false;
-  }
-
-  return { available, draw };
+    function failed() {
+      cleanup();
+      reject(new Error('Could not load ' + source));
+    }
+    function loaded() {
+      cleanup();
+      resolve(image);
+    }
+    image.onload = () => image.decode ? image.decode().then(loaded, loaded) : loaded();
+    image.onerror = failed;
+    image.src = source;
+  });
 }
 
-function nemoVideoMaskRenderer(canvas) {
-  const gl = canvas.getContext('webgl', { antialias: false, depth: false, premultipliedAlpha: true });
-  if (!gl) return;
+function loadNemoFrames(name, version, time = 0) {
+  const indexAt = (t) => Math.min(Math.floor(t * NEMO_FRAME_RATE), NEMO_FRAME_COUNT - 1);
+  const sheetAt = (frame) => Math.floor(frame / NEMO_SHEET_FRAMES);
+  const suffix = version ? '?v=' + version : '';
 
-  const vertex = `
-    attribute vec2 position;
-    varying vec2 uv;
-    void main() {
-      uv = vec2(position.x + 1.0, 1.0 - position.y) * 0.5;
-      gl_Position = vec4(position, 0.0, 1.0);
-    }`;
-  const fragment = `
-    precision highp float;
-    varying vec2 uv;
-    uniform sampler2D frame;
-    void main() {
-      vec2 colorUV = vec2(uv.x, uv.y * 0.5);
-      vec3 color = texture2D(frame, colorUV).rgb;
-      float alpha = texture2D(frame, colorUV + vec2(0.0, 0.5)).r;
-      gl_FragColor = vec4(color * alpha, alpha);
-    }`;
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
+  function loadSheet(index) {
+    const sheet = { index };
+    const url = 'assets/site/video/frames/' + name + '-' + index + '.webp' + suffix;
+    sheet.ready = loadNemoImage(url).then((image) => {
+      if (image.naturalWidth % NEMO_SHEET_COLUMNS || image.naturalHeight % NEMO_SHEET_ROWS) {
+        sheet.failed = true;
+      } else {
+        sheet.image = image;
+      }
+    }, () => { sheet.failed = true; });
+    return sheet;
   }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
-  gl.useProgram(program);
-  const position = gl.getAttribLocation(program, 'position');
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-  let lastVideo;
-  let lastTime;
-  return (video) => {
-    if (gl.isContextLost()) return false;
-    if (lastVideo === video && lastTime === video.currentTime) return true;
-    const width = video.videoWidth;
-    const height = video.videoHeight / 2;
-    if (!width || !height || !Number.isInteger(height)) return false;
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+  let current = loadSheet(sheetAt(indexAt(time)));
+  let next;
+  function frameAt(t) {
+    const frame = indexAt(t);
+    const index = sheetAt(frame);
+    if (index !== current.index) {
+      if (next?.index !== index) next = loadSheet(index);
+      if (!next.image) return next.failed ? null : undefined;
+      current = next;
+      next = undefined;
     }
-    gl.viewport(0, 0, width, height);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-    if (lastVideo !== video && gl.getError() !== gl.NO_ERROR) return false;
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    lastVideo = video;
-    lastTime = video.currentTime;
+    // Buffer one sheet ahead, then release each sheet once it has played.
+    if (!next && index < sheetAt(NEMO_FRAME_COUNT - 1)) next = loadSheet(index + 1);
+    return { image: current.image, slot: frame % NEMO_SHEET_FRAMES };
+  }
+
+  return current.ready.then(() => current.image ? { frameAt } : undefined);
+}
+
+function createNemoFrameRenderer(canvas) {
+  let context;
+  try { context = canvas.getContext('2d'); } catch {}
+  if (!context) return;
+  let lastImage;
+  let lastSlot;
+  canvas.addEventListener('contextrestored', () => { lastImage = undefined; });
+  return (frame) => {
+    if (!frame) {
+      lastImage = undefined;
+      return false;
+    }
+    if (context.isContextLost?.()) return false;
+    const { image, slot } = frame;
+    if (image === lastImage && slot === lastSlot) return true;
+    const w = image.naturalWidth / NEMO_SHEET_COLUMNS;
+    const h = image.naturalHeight / NEMO_SHEET_ROWS;
+    try {
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      } else {
+        context.clearRect(0, 0, w, h);
+      }
+      context.drawImage(image, slot % NEMO_SHEET_COLUMNS * w, Math.floor(slot / NEMO_SHEET_COLUMNS) * h, w, h, 0, 0, w, h);
+    } catch {
+      return false;
+    }
+    lastImage = image;
+    lastSlot = slot;
     return true;
   };
 }
