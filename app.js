@@ -151,8 +151,8 @@ function makeMemoryControl(memory, index, thumbnail) {
     control.style.setProperty('--focal', memory.focal);
     control.append(preview);
   } else {
-    control.style.setProperty('--x', `${memory.star[0] / mapViewBox.width * 100}%`);
-    control.style.setProperty('--y', `${memory.star[1] / mapViewBox.height * 100}%`);
+    control.style.setProperty('--x', `${(memory.star[0] - mapViewBox.x) / mapViewBox.width * 100}%`);
+    control.style.setProperty('--y', `${(memory.star[1] - mapViewBox.y) / mapViewBox.height * 100}%`);
     control.classList.toggle('map-star-secondary', Boolean(memory.secondary));
     const rays = document.createElement('span');
     rays.className = 'map-star-rays';

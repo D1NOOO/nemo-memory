@@ -69,6 +69,12 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 #top, #main { scroll-margin-top: 0; }
 
 .shell { width: min(calc(100% - clamp(2.25rem, 12.5vw, 11.25rem)), 78rem); margin-inline: auto; }
+.section-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(1.75rem, 5vw, 4.5rem);
+}
+
 .sr-only, .icon-defs {
   position: absolute;
   width: 1px;
@@ -164,8 +170,8 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
     linear-gradient(90deg, #121422c2, #12142278 33%, #12142215 67%, #12142212);
 }
 
-.hero-inner { position: relative; display: flex; align-items: center; padding-block: var(--header-height) 5.5rem; }
-.hero-copy { position: relative; z-index: 1; max-width: min(50%, 37rem); animation: arrive .95s ease both; }
+.hero-inner { position: relative; align-items: center; padding-block: var(--header-height) 5.5rem; }
+.hero-copy { position: relative; z-index: 1; max-width: 37rem; animation: arrive .95s ease both; }
 
 .button-gold .icon, .button-ink .icon { fill: currentColor; stroke: none; }
 
@@ -206,9 +212,11 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 
 .nemo-stage {
   position: absolute;
-  right: 8.8%;
+  grid-column: 2;
+  inset-inline: 0;
   bottom: 18.5%;
   width: clamp(15rem, 24.6vw, 21.6rem);
+  margin-inline: auto;
   z-index: 1;
   animation: arrive 1.25s .1s ease both;
 }
@@ -316,7 +324,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 
 .section { position: relative; padding-block: clamp(4rem, 8vw, 7.25rem); }
 .memories { background: radial-gradient(ellipse at 31% 45%, #20243c 0%, #15192b 35%, var(--night) 76%); }
-.section-heading { text-align: center; }
+.section-heading { grid-area: heading; }
 .section-heading p, .letter-copy > p { color: var(--muted); margin-top: .85rem; letter-spacing: .035em; }
 
 .section-ornament {
@@ -328,20 +336,19 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 }
 
 .section-ornament::before, .section-ornament::after { content: ''; width: 25px; height: 1px; background: var(--line); }
+.section-heading .section-ornament::before, .letter-copy .section-ornament::before { display: none; }
 .section-ornament .icon { width: 1.18rem; height: 1.18rem; }
 
 .memory-layout {
-  display: grid;
-  grid-template-columns: 1.47fr 1fr;
-  gap: clamp(.25rem, 5.5vw, 5.5rem);
+  grid-template-areas: 'heading album' 'map album';
   align-items: center;
-  max-width: 68rem;
-  margin: 2.6rem auto 0;
+  row-gap: clamp(.75rem, 2vw, 1.75rem);
 }
 
 .sky-map {
-  aspect-ratio: 900 / 640;
-  min-width: 0;
+  grid-area: map;
+  aspect-ratio: 1;
+  width: min(100%, 34rem);
   isolation: isolate;
   position: relative;
   background:
@@ -362,6 +369,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 .map-dust span:nth-child(11n) { box-shadow: 0 0 5px 1px #e7c4f5bb; }
 
 .map-star {
+  --star-target: 48px;
   --star-core: clamp(12px, 1.25vw, 18px);
   --star-halo: clamp(42px, 5.7vw, 78px);
   --star-rays: clamp(46px, 6.55vw, 91px);
@@ -371,8 +379,8 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
   display: grid;
   place-items: center;
   padding: 0;
-  width: 44px;
-  height: 44px;
+  width: var(--star-target);
+  height: var(--star-target);
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -424,7 +432,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 .map-star[aria-pressed='true'] { z-index: 1; }
 .map-star[aria-pressed='true'] .map-star-rays { opacity: 1; }
 
-.memory-album { display: grid; justify-items: center; min-width: 0; }
+.memory-album { grid-area: album; display: grid; justify-items: center; min-width: 0; }
 .photo-card {
   width: min(100%, 22.5rem);
   padding: .67rem .67rem 0;
@@ -464,8 +472,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
   display: grid;
   grid-template-columns: repeat(9, minmax(3.35rem, 1fr));
   gap: .65rem;
-  max-width: 61rem;
-  margin: 2.15rem auto 0;
+  margin: 2.15rem -.5rem 0;
   padding: .5rem;
   overflow-x: auto;
   scrollbar-color: #a998827d transparent;
@@ -496,9 +503,8 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
   border-block: 1px solid #edc5a321;
 }
 
-.letters-inner { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(2.75rem, 7vw, 7rem); align-items: start; max-width: 67rem; }
+.letters-inner { align-items: start; }
 .letter-copy { padding-top: 1rem; }
-.letter-copy .section-ornament::before { display: none; }
 .letter-copy > p { line-height: 1.9; }
 .mailbox { margin-top: 2rem; max-width: 23rem; }
 .mailbox summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .75rem; border-block: 1px solid var(--line); padding-block: .65rem; color: var(--ivory); }
@@ -514,7 +520,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 .remove-letter { border: 0; background: none; color: var(--gold); padding: .55rem .25rem; }
 .remove-letter:hover { text-decoration: underline; }
 
-.letter-desk { position: relative; }
+.letter-desk { position: relative; width: min(100%, 33rem); justify-self: center; }
 .letter-paper {
   position: relative;
   z-index: 1;
@@ -584,15 +590,13 @@ html:has(.lightbox[open]) { overflow: hidden; }
 
 @media (max-width: 860px) {
   .hero { height: clamp(40rem, 89svh, 52rem); }
-  .nemo-stage { right: 4%; bottom: 19%; width: clamp(13rem, 34vw, 18rem); }
-  .hero-copy { max-width: 54%; }
-  .memory-layout { gap: 1.75rem; grid-template-columns: 1.34fr 1fr; }
+  .nemo-stage { bottom: 19%; width: clamp(13rem, 34vw, 18rem); }
   .filmstrip { gap: .5rem; }
-  .letters-inner { gap: 2.5rem; }
 }
 
 @media (max-width: 640px) {
   :root { --header-height: 64px; }
+  .section-columns { grid-template-columns: minmax(0, 1fr); }
   .header-inner { gap: .55rem; }
   .wordmark { gap: .4rem; }
   .wordmark-icon { width: 1.65rem; height: 1.65rem; }
@@ -606,26 +610,27 @@ html:has(.lightbox[open]) { overflow: hidden; }
   .hero { height: auto; min-height: max(45rem, 94svh); }
   .hero-scene img { object-position: 67% center; }
   .hero-scene::after { background: linear-gradient(0deg, var(--night), #15172613 27%, #1617281a 59%, #111423b3); }
-  .hero-inner { display: flex; flex-direction: column; justify-content: space-between; gap: 1.7rem; padding-block: calc(var(--header-height) + 2.55rem) 7.75rem; }
-  .hero-copy { max-width: 100%; text-align: center; }
+  .hero-inner { align-content: space-between; gap: 1.7rem; padding-block: calc(var(--header-height) + 2.55rem) 7.75rem; }
   .hero h1 { font-size: clamp(5.5rem, 22vw, 8.05rem); margin-bottom: .11em; }
   .hero-line { font-size: clamp(1.5rem, 5vw, 2rem); }
   .hero-note { margin-top: .45rem; }
-  .hero-actions { margin-top: 1.15rem; justify-content: center; gap: .55rem; }
+  .hero-actions { margin-top: 1.15rem; gap: .55rem; }
   .button { padding-inline: .95rem; }
-  .nemo-stage { position: relative; inset: auto; width: clamp(11rem, 48vw, 14.5rem); }
+  .nemo-stage { position: relative; grid-column: auto; inset: auto; width: clamp(11rem, 48vw, 14.5rem); }
   .nemo-playbar { top: calc(100% + 5px); }
   .scroll-cue { bottom: .52rem; height: 37px; }
   .scroll-cue span { height: 21px; }
   .scroll-cue:hover span { height: 27px; }
 
   .section { padding-block: 3.7rem; }
-  .memory-layout { margin-top: .75rem; grid-template-columns: 1fr; gap: .2rem; }
+  .memory-layout { grid-template-areas: 'heading' 'map' 'album'; }
   .sky-map { width: min(100%, 29rem); margin-inline: auto; }
+  .map-star { --star-target: clamp(44px, 14vw, 52px); --star-core: 16px; }
+  .map-star-secondary { --star-core: 10px; }
   .photo-card { width: min(100% - 1.25rem, 23rem); }
-  .filmstrip { margin: 1.45rem -.25rem 0; }
+  .filmstrip { margin-top: 1.45rem; }
 
-  .letters-inner { grid-template-columns: 1fr; gap: 1.65rem; }
+  .letters-inner { gap: 1.65rem; }
   .letter-copy { padding-top: 0; }
   .mailbox { margin-top: 1.35rem; }
   .footer-inner { min-height: 83px; }
