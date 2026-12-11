@@ -45,14 +45,14 @@ docker compose exec -T api tail -n 30 /var/lib/nemo-garden/submissions.jsonl
 - `assets/images` 是九张原始照片。网页使用 `assets/site/photos` 内的 WebP 照片和缩略图。
 - `assets/site/art/meadow.webp` 和 `assets/site/art/nemo.webp` 由内置图像生成工具制作。Nemo 的插画以戴蓝色胸背带的照片为参考。
 - `assets/site/video/pet-reaction.webm` 由 `assets/videos/摸摸2.mp4` 裁切、统一朝向并抠绿幕而成。用 [RIFE 4.25 Lite](https://github.com/hzwer/Practical-RIFE) 将颜色和透明度一起补帧至 60 fps。「摸摸」按视频时间同步绘制可拖动的虚拟手，播放后从趴姿恢复空闲轮换。
-- Alook 和 iOS/iPadOS 浏览器通过 2D 画布逐帧播放 `assets/site/video/frames` 下的透明 WebP。其他浏览器能正常解码带透明通道的 WebM 时优先播放原片，解码或播放失败时切换到透明帧。
+- 手机、平板和 Alook 通过 2D 画布播放每秒 24 帧的透明 WebP。可见时会在空闲时间准备动作的前半秒。后续帧迟到时，播放器保留当前画面，取到后接着播放。桌面浏览器优先播放透明 WebM，必要时从当前进度接续透明帧。
 - `assets/site/poses` 存放 Nemo 的关键姿势和无袖虚拟手。散步用 `turn.webp` 衔接转身。`nemo-pet.gif` 是早期抚摸动作的导出版本。
 - 视频、透明帧或画布不可用时，插画版动作逐张切换原比例姿势，手、小球和食盆由 SVG 绘制。开启减少动态效果后，每个动作会呈现一张静态姿势。
-- `assets/site/art/nemo.webp` 和 `assets/site/poses/nap.webp` 是空闲时轮换的两张静态图。
+- `assets/site/art/nemo.webp` 和 `assets/site/poses/nap.webp` 是空闲时轮换的两张静态图。手机首页使用压缩后的 `nemo-mobile.webp` 坐姿图。
 - `assets/site/art/nemo-constellation.webp` 是参考 Nemo 的照片生成的星图线稿。网页为线稿着色，并绘制可点亮的星点和光束。
 - `assets/site/audio/garden.mp3` 是为网页合成的循环背景音乐。字体许可附在 `assets/site/fonts` 中。
 
-从透明 WebM 重新生成帧图需要 Python、Pillow 和支持 `libvpx-vp9` 的 FFmpeg。
+重新生成透明帧、移动端插画和站点图标需要 Python、Pillow 和支持 `libvpx-vp9` 的 FFmpeg。
 
 ```sh
 python tools/build_nemo_frames.py

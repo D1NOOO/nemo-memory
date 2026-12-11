@@ -161,6 +161,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 
 .hero-scene, .hero-scene::after, .fireflies { position: absolute; inset: 0; pointer-events: none; }
 .hero-scene { z-index: -2; }
+.hero-scene picture { display: block; width: 100%; height: 100%; }
 .hero-scene img { width: 100%; height: 100%; object-fit: cover; object-position: 59% center; }
 
 .hero-scene::after {
@@ -239,6 +240,7 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
   cursor: pointer;
 }
 
+.nemo-pet picture { display: block; }
 .nemo-art, .nemo-motion { filter: saturate(.89) brightness(.91) drop-shadow(5px 9px 15px #16121f58); }
 .nemo-art {
   width: 100%;
@@ -277,10 +279,19 @@ h2 { font: 400 clamp(2rem, 4vw, 3rem)/1.28 var(--serif); letter-spacing: .035em;
 .nemo-controls button { display: grid; justify-items: center; align-content: center; gap: .16rem; min-width: 0; min-height: 45px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: #f2dac0; padding: .2rem .15rem; font-size: .76rem; line-height: 1.22; white-space: nowrap; transition: border-color .2s, background-color .2s, color .2s; }
 .nemo-controls button[hidden] { display: none; }
 .nemo-controls button .icon { width: 17px; height: 17px; color: #f4ca97; stroke-width: 1.4; }
-.nemo-controls button:is(:hover, [aria-pressed='true']) { color: #fff1df; background: #f0b67625; border-color: #f6c69467; }
+.nemo-controls button:is(:active, [aria-pressed='true']) { color: #fff1df; background: #f0b67625; border-color: #f6c69467; }
 .nemo-controls button:focus-visible { outline-offset: 1px; }
 .nemo-stage.is-petting .nemo-pet { touch-action: none; cursor: grab; }
 .nemo-stage.is-petting .nemo-pet:active { cursor: grabbing; }
+
+@media (hover: hover) {
+  .nemo-controls button:hover { color: #fff1df; background: #f0b67625; border-color: #f6c69467; }
+}
+
+@media (pointer: coarse) {
+  .nemo-art, .nemo-motion { filter: saturate(.89) brightness(.91); }
+  .nemo-controls { backdrop-filter: none; }
+}
 
 .pet-spark {
   position: absolute;

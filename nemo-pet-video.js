@@ -15,17 +15,22 @@ const NEMO_PET_CLIP = {
 
 const NEMO_CLIP_DURATION = 5;
 const NEMO_FRAME_RATE = 24;
-const NEMO_SHEET_COLUMNS = 5;
-const NEMO_SHEET_ROWS = 4;
+const NEMO_SHEET_COLUMNS = 6;
+const NEMO_OPENING_ROWS = 2;
+const NEMO_SHEET_ROWS = 3;
+const NEMO_OPENING_FRAMES = NEMO_SHEET_COLUMNS * NEMO_OPENING_ROWS;
 const NEMO_SHEET_FRAMES = NEMO_SHEET_COLUMNS * NEMO_SHEET_ROWS;
 const NEMO_FRAME_COUNT = NEMO_FRAME_RATE * NEMO_CLIP_DURATION;
+const NEMO_FRAME_VERSION = 9;
+const NEMO_SHEETS_AHEAD = 2;
+const nemoOpenings = new Map();
 
 function createNemoVideo() {
   const { userAgent, platform, maxTouchPoints } = navigator;
   // Alook can open its own player for a page video. iPad can identify itself as a Mac.
   const device = userAgent + ' ' + platform;
   const touchWebKit = maxTouchPoints > 1 && (/Mac/.test(device) || CSS.supports('-webkit-touch-callout', 'none'));
-  if (/\b(iPhone|iPad|iPod|Alook)\b/i.test(device) || touchWebKit) return;
+  if (matchMedia('(pointer: coarse)').matches || /\b(iPhone|iPad|iPod|Alook)\b/i.test(device) || touchWebKit) return;
 
   const video = document.createElement('video');
   if (!video.canPlayType('video/webm; codecs="vp9"')) return;
@@ -40,38 +45,48 @@ function createNemoVideo() {
 
 function loadNemoVideo(video, name, version) {
   const source = 'assets/site/video/' + name + '.webm' + (version ? '?v=' + version : '');
-  let pending;
   let supportsAlpha;
 
-  return () => {
+  return async (signal) => {
     if (supportsAlpha === false) return false;
-    pending ??= loadNemoSource(video, source).then((ready) => {
-      if (ready) supportsAlpha ??= nemoVideoHasAlpha(video);
-      if (ready && supportsAlpha) return true;
-      video.removeAttribute('src');
-      video.load();
-      return false;
-    }).finally(() => { pending = undefined; });
-    return pending;
+    const ready = await loadNemoSource(video, source, signal);
+    if (signal.aborted) return false;
+    if (ready) supportsAlpha ??= nemoVideoHasAlpha(video);
+    if (ready && supportsAlpha) return true;
+    unloadNemoVideo(video);
+    return false;
   };
 }
 
-function loadNemoSource(video, source) {
+function unloadNemoVideo(video) {
+  if (!video.hasAttribute('src')) return;
+  video.removeAttribute('src');
+  video.load();
+}
+
+function loadNemoSource(video, source, signal) {
   if (video.getAttribute('src') === source && !video.error && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
     return Promise.resolve(true);
   }
   return new Promise((resolve) => {
-    const timeout = setTimeout(failed, 2600);
+    if (signal.aborted) return resolve(false);
+    const timeout = setTimeout(failed, 1400);
     function complete(ready) {
       clearTimeout(timeout);
       video.removeEventListener('loadeddata', loaded);
       video.removeEventListener('error', failed);
+      signal.removeEventListener('abort', aborted);
       resolve(ready);
     }
     function loaded() { complete(true); }
     function failed() { complete(false); }
+    function aborted() {
+      complete(false);
+      unloadNemoVideo(video);
+    }
     video.addEventListener('loadeddata', loaded);
     video.addEventListener('error', failed);
+    signal.addEventListener('abort', aborted, { once: true });
     video.preload = 'auto';
     video.src = source;
     video.load();
@@ -99,16 +114,19 @@ function nemoVideoHasAlpha(video) {
   }
 }
 
-function loadNemoImage(source) {
+function loadNemoImage(source, { signal, priority = 'auto', timeout = 4500 } = {}) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
     const image = new Image();
-    const timeout = setTimeout(failed, 4500);
+    const timer = setTimeout(failed, timeout);
     function cleanup() {
-      clearTimeout(timeout);
+      clearTimeout(timer);
       image.onload = image.onerror = null;
+      signal?.removeEventListener('abort', failed);
     }
     function failed() {
       cleanup();
+      image.removeAttribute('src');
       reject(new Error('Could not load ' + source));
     }
     function loaded() {
@@ -117,45 +135,115 @@ function loadNemoImage(source) {
     }
     image.onload = () => image.decode ? image.decode().then(loaded, loaded) : loaded();
     image.onerror = failed;
+    signal?.addEventListener('abort', failed, { once: true });
+    image.fetchPriority = priority;
     image.src = source;
   });
 }
 
-function loadNemoFrames(name, version, time = 0) {
-  const indexAt = (t) => Math.min(Math.floor(t * NEMO_FRAME_RATE), NEMO_FRAME_COUNT - 1);
-  const sheetAt = (frame) => Math.floor(frame / NEMO_SHEET_FRAMES);
-  const suffix = version ? '?v=' + version : '';
+async function readNemoSheet(url, { signal, priority, timeout }) {
+  if (typeof createImageBitmap === 'function' && AbortSignal.timeout && AbortSignal.any) {
+    const deadline = AbortSignal.timeout(timeout);
+    const request = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    let blob;
+    try {
+      const response = await fetch(url, { signal: request, priority });
+      if (!response.ok) return;
+      blob = await response.blob();
+    } catch { return; }
+    try {
+      const bitmap = await createImageBitmap(blob);
+      if (!request.aborted) return bitmap;
+      bitmap.close();
+      return;
+    } catch {}
+  }
+  return loadNemoImage(url, { signal, priority, timeout }).catch(() => undefined);
+}
 
-  function loadSheet(index) {
-    const sheet = { index };
-    const url = 'assets/site/video/frames/' + name + '-' + index + '.webp' + suffix;
-    sheet.ready = loadNemoImage(url).then((image) => {
-      if (image.naturalWidth % NEMO_SHEET_COLUMNS || image.naturalHeight % NEMO_SHEET_ROWS) {
-        sheet.failed = true;
-      } else {
-        sheet.image = image;
-      }
-    }, () => { sheet.failed = true; });
-    return sheet;
+async function loadNemoSheet(name, index, options) {
+  const url = `assets/site/video/frames/${name}-${index}.webp?v=${NEMO_FRAME_VERSION}`;
+  const image = await readNemoSheet(url, options);
+  if (!image) return;
+  const width = image.naturalWidth ?? image.width;
+  const height = image.naturalHeight ?? image.height;
+  const rows = index === 0 ? NEMO_OPENING_ROWS : NEMO_SHEET_ROWS;
+  if (width && height && width % NEMO_SHEET_COLUMNS === 0 && height % rows === 0) {
+    return { image, width: width / NEMO_SHEET_COLUMNS, height: height / rows };
+  }
+  image.close?.();
+}
+
+async function warmNemoOpening(name) {
+  if (nemoOpenings.has(name)) return;
+  const sheet = await loadNemoSheet(name, 0, { priority: 'low', timeout: 2500 });
+  if (!sheet) return;
+  if (nemoOpenings.has(name)) {
+    sheet.image.close?.();
+    return;
+  }
+  nemoOpenings.set(name, sheet);
+  return sheet;
+}
+
+async function loadNemoFrames(name, signal, { time = 0, recovering = false } = {}) {
+  const indexAt = (t) => Math.min(Math.floor(t * NEMO_FRAME_RATE), NEMO_FRAME_COUNT - 1);
+  const sheetAt = (frame) => frame < NEMO_OPENING_FRAMES ? 0 : 1 + Math.floor((frame - NEMO_OPENING_FRAMES) / NEMO_SHEET_FRAMES);
+  const lastSheet = sheetAt(NEMO_FRAME_COUNT - 1);
+
+  async function loadSheet(index, retry) {
+    const options = { signal, priority: 'high', timeout: retry ? 4000 : 2000 };
+    const attempts = retry ? 2 : 1;
+    for (let attempt = 0; attempt < attempts && !signal.aborted; attempt += 1) {
+      const sheet = await loadNemoSheet(name, index, options);
+      if (sheet && !signal.aborted) return sheet;
+      sheet?.image.close?.();
+    }
+    return null;
   }
 
-  let current = loadSheet(sheetAt(indexAt(time)));
-  let next;
+  let current = sheetAt(indexAt(time));
+  const warmed = current === 0 ? nemoOpenings.get(name) : undefined;
+  const first = warmed ?? await loadSheet(current, recovering);
+  if (!first || signal.aborted) return;
+  if (current === 0 && !nemoOpenings.has(name)) nemoOpenings.set(name, first);
+
+  const sheets = new Map([[current, { data: first }]]);
+  let queuedThrough = current;
+  let queue = Promise.resolve(true);
+  function bufferAhead() {
+    // Download in order. Keeping two sheets ahead absorbs a slow request without delaying the opening frame.
+    while (queuedThrough < lastSheet && queuedThrough < current + NEMO_SHEETS_AHEAD) {
+      const index = ++queuedThrough;
+      const sheet = {};
+      queue = queue.then((ready) => ready && !signal.aborted ? loadSheet(index, true) : null).then((data) => {
+        sheet.data = data;
+        return Boolean(data);
+      });
+      sheet.ready = queue;
+      sheets.set(index, sheet);
+    }
+  }
+
   function frameAt(t) {
     const frame = indexAt(t);
     const index = sheetAt(frame);
-    if (index !== current.index) {
-      if (next?.index !== index) next = loadSheet(index);
-      if (!next.image) return next.failed ? null : undefined;
-      current = next;
-      next = undefined;
+    const sheet = sheets.get(index);
+    if (!sheet || sheet.data === null) return null;
+    if (!sheet.data) return sheet.ready;
+    if (index !== current) {
+      const old = sheets.get(current).data;
+      if (old !== nemoOpenings.get(name)) old.image.close?.();
+      sheets.delete(current);
+      current = index;
+      bufferAhead();
     }
-    // Buffer one sheet ahead, then release each sheet once it has played.
-    if (!next && index < sheetAt(NEMO_FRAME_COUNT - 1)) next = loadSheet(index + 1);
-    return { image: current.image, slot: frame % NEMO_SHEET_FRAMES };
+    const slot = index === 0 ? frame : (frame - NEMO_OPENING_FRAMES) % NEMO_SHEET_FRAMES;
+    return { ...sheet.data, slot };
   }
 
-  return current.ready.then(() => current.image ? { frameAt } : undefined);
+  bufferAhead();
+  return { frameAt };
 }
 
 function createNemoFrameRenderer(canvas) {
@@ -166,23 +254,13 @@ function createNemoFrameRenderer(canvas) {
   let lastSlot;
   canvas.addEventListener('contextrestored', () => { lastImage = undefined; });
   return (frame) => {
-    if (!frame) {
-      lastImage = undefined;
-      return false;
-    }
     if (context.isContextLost?.()) return false;
-    const { image, slot } = frame;
+    const { image, slot, width: w, height: h } = frame;
     if (image === lastImage && slot === lastSlot) return true;
-    const w = image.naturalWidth / NEMO_SHEET_COLUMNS;
-    const h = image.naturalHeight / NEMO_SHEET_ROWS;
     try {
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      } else {
-        context.clearRect(0, 0, w, h);
-      }
-      context.drawImage(image, slot % NEMO_SHEET_COLUMNS * w, Math.floor(slot / NEMO_SHEET_COLUMNS) * h, w, h, 0, 0, w, h);
+      context.globalCompositeOperation = 'copy';
+      context.drawImage(image, slot % NEMO_SHEET_COLUMNS * w, Math.floor(slot / NEMO_SHEET_COLUMNS) * h,
+        w, h, 0, 0, canvas.width, canvas.height);
     } catch {
       return false;
     }

@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#111423">
   <meta name="description" content="一座给八岁柴犬 Nemo 的星光花园。摸摸 Nemo，翻翻一起度过的日子，也可以留下一封信。">
   <title>Nemo 的星光花园</title>
-  <link rel="icon" href="assets/site/art/nemo.webp" type="image/webp">
-  <link rel="stylesheet" href="styles.css?v=6">
-  <script src="nemo-pet-video.js?v=3" defer></script>
-  <script src="nemo-gesture.js?v=6" defer></script>
+  <link rel="icon" href="assets/site/art/nemo-icon.webp" type="image/webp">
+  <link rel="stylesheet" href="styles.css?v=9">
+  <script src="nemo-pet-video.js?v=7" defer></script>
+  <script src="nemo-gesture.js?v=11" defer></script>
   <script src="letter-filter.js" defer></script>
   <script src="app.js?v=4" defer></script>
 </head>
@@ -75,7 +75,10 @@
   <main id="main" tabindex="-1">
     <section class="hero" id="remembrance" aria-labelledby="hero-title">
       <div class="hero-scene" aria-hidden="true">
-        <img src="assets/site/art/meadow.webp" alt="" width="1672" height="941" fetchpriority="high">
+        <picture>
+          <source media="(max-width: 640px)" srcset="assets/site/art/meadow-mobile.webp">
+          <img src="assets/site/art/meadow.webp" alt="" width="1672" height="941" fetchpriority="high">
+        </picture>
       </div>
       <div class="fireflies" id="fireflies" aria-hidden="true"></div>
       <div class="shell section-columns hero-inner">
@@ -98,7 +101,10 @@
         <div class="nemo-stage" id="nemo-stage">
           <span class="nemo-shadow" aria-hidden="true"></span>
           <button class="nemo-pet" id="nemo-pet" type="button" aria-label="摸摸 Nemo">
-            <img class="nemo-art" src="assets/site/art/nemo.webp" alt="" width="801" height="1140" decoding="async" fetchpriority="high">
+            <picture>
+              <source media="(pointer: coarse), (max-width: 640px)" srcset="assets/site/art/nemo-mobile.webp">
+              <img class="nemo-art" src="assets/site/art/nemo.webp" alt="" width="801" height="1140" decoding="async" fetchpriority="high">
+            </picture>
           </button>
           <div class="nemo-motion" aria-hidden="true">
             <svg id="nemo-ground-layer">
@@ -107,7 +113,7 @@
               <ellipse id="nemo-ball-shadow" fill="url(#nemo-ground)" cy="1140" rx="58" ry="17" opacity="0"/>
               <image id="nemo-pose"/>
             </svg>
-            <canvas id="nemo-clip-frames" hidden></canvas>
+            <canvas id="nemo-clip-frames" width="240" height="240" hidden></canvas>
             <svg id="nemo-props-layer">
               <defs>
                 <radialGradient id="nemo-ball-ink" cx="32%" cy="26%" r="72%"><stop stop-color="#b3ddd2"/><stop offset=".52" stop-color="#649da0"/><stop offset="1" stop-color="#3b566f"/></radialGradient>
@@ -203,7 +209,7 @@
           <div class="memory-album">
             <figure class="photo-card">
               <button class="photo-open" id="photo-open" type="button" aria-label="放大照片，笑得眼睛弯弯">
-                <img id="memory-photo" src="assets/site/photos/605.webp" alt="Nemo 戴着蓝色胸背带，在车里眯起眼睛笑。" width="1080" height="1080" fetchpriority="low" decoding="async">
+                <img id="memory-photo" src="assets/site/photos/605.webp" alt="Nemo 戴着蓝色胸背带，在车里眯起眼睛笑。" width="1080" height="1080" loading="lazy" fetchpriority="low" decoding="async">
                 <span class="photo-expand" aria-hidden="true"><svg class="icon"><use href="#i-expand"/></svg></span>
               </button>
               <figcaption><span id="photo-caption">笑得眼睛弯弯</span><span class="photo-count" id="photo-count" aria-label="第 1 张，共 9 张">01 / 09</span></figcaption>
